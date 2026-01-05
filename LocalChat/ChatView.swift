@@ -21,86 +21,47 @@ struct ChatView: View {
             .sorted { $0.timestamp < $1.timestamp }
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            messageList
-
-            messageInputView
-        }
-        .navigationTitle(peer.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .background(Color(.systemGroupedBackground))
-        .onAppear {
-            sendReadReceipts()
-        }
-        .onChange(of: messages.count) { _, _ in
-            // When new messages arrive while viewing the chat, mark them as read immediately
-            markNewMessagesAsRead()
-        }
-    }
-
     private var messageList: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 8) {
+                LazyVStack(spacing: 4) {
                     ForEach(messages) { message in
                         MessagesBubble(message: message)
                             .id(message.id)
                             .onTapGesture {
                                 markAsRead(message)
                             }
+                            .padding(.horizontal)
+                    }
+                    // Add extra spacing at bottom
+                    Color.clear
+                        .frame(height: 20)
+                        .id("bottomSpacer")
+                }
+                .background(Color(.systemGroupedBackground))
+                .onAppear {
+                    if let lastMessage = messages.last {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                proxy.scrollTo("bottomSpacer", anchor: .bottom)
+                            }
+                        }
                     }
                 }
-                .padding()
-            }
-            .background(Color(.systemGroupedBackground))
-            .onChange(of: messages.count) { _, _ in
-                if let lastMessage = messages.last {
-                    DispatchQueue.main.async {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            proxy.scrollTo(lastMessage.id, anchor: .bottom)
+                .onChange(of: messages.count) { _, _ in
+                    if let lastMessage = messages.last {
+                        DispatchQueue.main.async {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                proxy.scrollTo("bottomSpacer", anchor: .bottom)
+                            }
                         }
                     }
                 }
             }
         }
     }
-    
-    private func markAsRead(_ message: Message) {
-        if !message.isRead && !message.isFromCurrentUser {
-            message.isRead = true
-            try? modelContext.save()
-        }
-    }
 
-    private func sendReadReceipts() {
-        print("📖 sendReadReceipts called for peer: \(peer.name)")
-
-        // Send read receipt for all unread messages from this peer
-        var markedAsRead = 0
-        var receiptsSent = 0
-        for message in messages where !message.isFromCurrentUser && !message.isRead {
-            message.isRead = true
-            try? modelContext.save()
-            markedAsRead += 1
-
-            // Send read receipt to the sender
-            if let originalMessageID = message.originalMessageID {
-                print("📖 Sending read receipt for originalMessageID: \(originalMessageID)")
-                multipeerConnection.sendReadReceipt(messageID: originalMessageID, to: peer)
-                receiptsSent += 1
-            }
-        }
-        print("📖 Marked \(markedAsRead) messages as read")
-        print("📖 Sent \(receiptsSent) read receipts")
-    }
-
-    private func markNewMessagesAsRead() {
-        print("📖 New message arrived, marking as read")
-        sendReadReceipts()
-    }
-
-private var messageInputView: some View {
+    private var messageInputView: some View {
         HStack(alignment: .bottom, spacing: 12) {
             ZStack(alignment: .topLeading) {
                 if messageText.isEmpty {
@@ -132,12 +93,60 @@ private var messageInputView: some View {
         .background(Color(.systemBackground))
     }
 
+    var body: some View {
+        VStack(spacing: 0) {
+            messageList
+            messageInputView
+        }
+        .navigationTitle(peer.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .background(Color(.systemGroupedBackground))
+        .onAppear {
+            sendReadReceipts()
+        }
+        .onChange(of: messages.count) { _, _ in
+            markNewMessagesAsRead()
+        }
+    }
+
     private func sendMessage() {
         guard !messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
 
         multipeerConnection.send(message: messageText, to: peer)
         messageText = ""
         isInputFocused = false
+    }
+
+    private func markAsRead(_ message: Message) {
+        if !message.isRead && !message.isFromCurrentUser {
+            message.isRead = true
+            try? modelContext.save()
+        }
+    }
+
+    private func sendReadReceipts() {
+        print("📖 sendReadReceipts called for peer: \(peer.name)")
+
+        var markedAsRead = 0
+        var receiptsSent = 0
+        for message in messages where !message.isFromCurrentUser && !message.isRead {
+            message.isRead = true
+            try? modelContext.save()
+            markedAsRead += 1
+
+            if let originalMessageID = message.originalMessageID {
+                print("📖 Sending read receipt for originalMessageID: \(originalMessageID)")
+                multipeerConnection.sendReadReceipt(messageID: originalMessageID, to: peer)
+                receiptsSent += 1
+            }
+        }
+        print("📖 Marked \(markedAsRead) messages as read")
+        print("📖 Sent \(receiptsSent) read receipts")
+    }
+
+    private func markNewMessagesAsRead() {
+        print("📖 New message arrived, marking as read")
+        sendReadReceipts()
     }
 }
 
@@ -157,20 +166,19 @@ struct MessagesBubble: View {
         .padding(.horizontal, 4)
     }
 
-private var bubbleView: some View {
-        VStack(alignment: message.isFromCurrentUser ? .trailing : .leading, spacing: 4) {
-            HStack(spacing: 4) {
+    private var bubbleView: some View {
+        VStack(alignment: message.isFromCurrentUser ? .trailing : .leading, spacing: 2) {
+            HStack(spacing: 2) {
                 Text(message.text)
                     .font(.body)
                     .foregroundColor(message.isFromCurrentUser ? .white : .primary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
                     .background(
-                        RoundedRectangle(cornerRadius: 18)
+                        RoundedRectangle(cornerRadius: 16)
                             .fill(message.isFromCurrentUser ? Color.blue : Color(.systemGray5))
                     )
 
-                // 显示未读标识（仅对方发来的未读消息）
                 if !message.isFromCurrentUser && !message.isRead {
                     Circle()
                         .fill(Color.red)
@@ -178,19 +186,17 @@ private var bubbleView: some View {
                 }
             }
 
-            HStack(spacing: 4) {
+            HStack(spacing: 2) {
                 Text(formatTime(message.timestamp))
                     .font(.caption2)
                     .foregroundColor(.secondary)
 
-                // 对方发来的未读消息
                 if !message.isFromCurrentUser && !message.isRead {
                     Text("未读")
                         .font(.caption2)
                         .foregroundColor(.red)
                 }
 
-                // 我发送的消息的已读状态
                 if message.isFromCurrentUser {
                     if message.readReceipt {
                         Text("已读")
