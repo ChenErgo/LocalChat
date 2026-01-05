@@ -23,6 +23,7 @@
 		F331538A2F0B620700D67825 /* UserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F331538B2F0B620700D67825 /* UserProfile.swift */; };
 		F331538C2F0B620800D67825 /* NameEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F331538D2F0B620800D67825 /* NameEditorSheet.swift */; };
 		F3FE29532F0BB3B600AFCE46 /* AvatarEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3FE29522F0BB3B500AFCE46 /* AvatarEditorSheet.swift */; };
+		F3FE29552F0BB85D00AFCE46 /* ImagePickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3FE29542F0BB85C00AFCE46 /* ImagePickerSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -43,6 +44,7 @@
 		F331538D2F0B620800D67825 /* NameEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NameEditorSheet.swift; sourceTree = "<group>"; };
 		F3E8AD742F0B7AD000F180E7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		F3FE29522F0BB3B500AFCE46 /* AvatarEditorSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AvatarEditorSheet.swift; sourceTree = "<group>"; };
+		F3FE29542F0BB85C00AFCE46 /* ImagePickerSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ImagePickerSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,6 +78,7 @@
 		F33153632F0B612100D67825 /* LocalChat */ = {
 			isa = PBXGroup;
 			children = (
+				F3FE29542F0BB85C00AFCE46 /* ImagePickerSheet.swift */,
 				F3FE29522F0BB3B500AFCE46 /* AvatarEditorSheet.swift */,
 				F3E8AD742F0B7AD000F180E7 /* Info.plist */,
 				F33153642F0B612100D67825 /* LocalChatApp.swift */,
@@ -183,6 +186,7 @@
 				F33153672F0B612100D67825 /* ContentView.swift in Sources */,
 				F33153692F0B612100D67825 /* Item.swift in Sources */,
 				F33153652F0B612100D67825 /* LocalChatApp.swift in Sources */,
+				F3FE29552F0BB85D00AFCE46 /* ImagePickerSheet.swift in Sources */,
 				F331537C2F0B620000D67825 /* Message.swift in Sources */,
 				F331537E2F0B620100D67825 /* Peer.swift in Sources */,
 				F33153802F0B620200D67825 /* MultipeerConnection.swift in Sources */,

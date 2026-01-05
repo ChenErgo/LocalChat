@@ -16,6 +16,12 @@ struct ChatMessage: Codable {
     let timestamp: Date
 }
 
+struct ImageMessage: Codable {
+    let messageID: UUID
+    let imageData: [String]  // Base64 encoded images
+    let timestamp: Date
+}
+
 struct DeviceIdentityMessage: Codable {
     let uniqueID: String
     let displayName: String
@@ -118,6 +124,13 @@ class MultipeerConnection: ObservableObject {
             print("🔍 AvatarChangeMessage receiver called!")
             Task { @MainActor in
                 await self?.handleAvatarChange(message, from: sender)
+            }
+        }
+
+        transceiver?.receive(ImageMessage.self) { [weak self] message, sender in
+            print("🔍 ImageMessage receiver called!")
+            Task { @MainActor in
+                await self?.handleImageMessage(message, from: sender)
             }
         }
 
@@ -283,6 +296,71 @@ class MultipeerConnection: ObservableObject {
         }
 
         print("✅ Message saved to SwiftData with uniqueID: \(peer.id)")
+    }
+
+    func sendImages(_ images: [UIImage], to peer: Peer, progressHandler: @escaping (Double) -> Void) {
+        print("📤 Sending \(images.count) images to: \(peer.name)")
+
+        // Resize images to reduce size
+        let resizedImages = images.map { resizeImageForSending($0) }
+
+        // Create message
+        let newMessage = Message(
+            text: "",
+            isFromCurrentUser: true,
+            peerID: peer.id,
+            peerName: peer.name,
+            timestamp: Date(),
+            imageData: resizedImages.compactMap { $0.jpegData(compressionQuality: 0.7) }
+        )
+
+        modelContext?.insert(newMessage)
+        messages.append(newMessage)
+        print("✅ Image message created with ID: \(newMessage.id)")
+
+        // Send images
+        let base64Images = resizedImages.compactMap { $0.jpegData(compressionQuality: 0.7)?.base64EncodedString() }
+
+        let imageMessage = ImageMessage(
+            messageID: newMessage.id,
+            imageData: base64Images,
+            timestamp: Date()
+        )
+
+        var foundTarget = false
+        for (multipeerID, uniqueID) in peerIDMapping where uniqueID == peer.id {
+            if let targetPeer = transceiver?.availablePeers.first(where: { $0.id == multipeerID }) {
+                transceiver?.send(imageMessage, to: [targetPeer])
+                print("✅ Images sent via transceiver")
+                foundTarget = true
+                progressHandler(1.0)
+                break
+            }
+        }
+
+        if !foundTarget {
+            print("⚠️ Failed to send images - target not found")
+            progressHandler(0.0)
+        }
+    }
+
+    private func resizeImageForSending(_ image: UIImage) -> UIImage {
+        let maxDimension: CGFloat = 1024
+        let size = image.size
+
+        if size.width <= maxDimension && size.height <= maxDimension {
+            return image
+        }
+
+        let ratio = min(maxDimension / size.width, maxDimension / size.height)
+        let newSize = CGSize(width: size.width * ratio, height: size.height * ratio)
+
+        UIGraphicsBeginImageContextWithOptions(newSize, false, 1.0)
+        image.draw(in: CGRect(origin: .zero, size: newSize))
+        let resizedImage = UIGraphicsGetImageFromCurrentImageContext()
+        UIGraphicsEndImageContext()
+
+        return resizedImage ?? image
     }
 
     func broadcastNameChange(_ message: NameChangeMessage) {
@@ -653,7 +731,38 @@ class MultipeerConnection: ObservableObject {
             }
         }
     }
-    
+
+    private func handleImageMessage(_ message: ImageMessage, from sender: MultipeerKit.Peer) async {
+        print("📱 Received \(message.imageData.count) images from: \(sender.name)")
+
+        let senderUniqueID = peerIDMapping[sender.id] ?? sender.id
+
+        // Decode image data
+        let imageData = message.imageData.compactMap { Data(base64Encoded: $0) }
+
+        if imageData.isEmpty {
+            print("❌ Failed to decode image data")
+            return
+        }
+
+        // Create message with originalMessageID for read receipts
+        let newMessage = Message(
+            text: "",
+            isFromCurrentUser: false,
+            peerID: senderUniqueID,
+            peerName: sender.name,
+            timestamp: message.timestamp,
+            originalMessageID: message.messageID,
+            imageData: imageData
+        )
+
+        newMessage.isRead = false
+
+        modelContext?.insert(newMessage)
+        messages.append(newMessage)
+        print("✅ Image message saved to SwiftData with uniqueID: \(senderUniqueID), originalMessageID: \(message.messageID)")
+    }
+
     func debugPrintMessages() {
         guard let context = modelContext else { return }
         
