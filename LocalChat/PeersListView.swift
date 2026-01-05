@@ -13,6 +13,7 @@ struct PeersListView: View {
     @StateObject private var multipeerConnection = MultipeerConnection.shared
     @State private var selectedPeer: Peer?
     @State private var showingSettings = false
+    @Query private var messages: [Message]
 
     var body: some View {
         NavigationSplitView {
@@ -106,7 +107,8 @@ struct PeersListView: View {
 
 struct MessagesStyleRow: View {
     let peer: Peer
-
+    @Environment(\.modelContext) private var modelContext
+    
     private var initials: String {
         String(peer.name.prefix(1)).uppercased()
     }
@@ -122,19 +124,23 @@ struct MessagesStyleRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            Circle()
-                .fill(avatarColor)
-                .frame(width: 56, height: 56)
-                .overlay(
-                    Text(initials)
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.white)
-                )
-                .overlay(
-                    Circle()
-                        .stroke(Color(.systemBackground), lineWidth: 2)
-                )
+            ZStack(alignment: .topTrailing) {
+                Circle()
+                    .fill(avatarColor)
+                    .frame(width: 56, height: 56)
+                    .overlay(
+                        Text(initials)
+                            .font(.title2)
+                            .fontWeight(.semibold)
+                            .foregroundColor(.white)
+                    )
+                    .overlay(
+                        Circle()
+                            .stroke(Color(.systemBackground), lineWidth: 2)
+                    )
+                
+                UnreadBadge(peerID: peer.id)
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(peer.name)
@@ -150,6 +156,31 @@ struct MessagesStyleRow: View {
             Spacer()
         }
         .contentShape(Rectangle())
+    }
+}
+
+struct UnreadBadge: View {
+    let peerID: String
+    @Environment(\.modelContext) private var modelContext
+    @Query private var messages: [Message]
+    
+    var unreadCount: Int {
+        messages.filter { $0.peerID == peerID && !$0.isRead }.count
+    }
+    
+    var body: some View {
+        if unreadCount > 0 {
+            ZStack {
+                Circle()
+                    .fill(Color.red)
+                    .frame(width: 24, height: 24)
+                Text("\(unreadCount)")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundColor(.white)
+            }
+            .offset(x: 8, y: -8)
+        }
     }
 }
 

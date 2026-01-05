@@ -11,6 +11,7 @@ import SwiftData
 import MultipeerConnectivity
 
 struct ChatMessage: Codable {
+    let messageID: UUID
     let text: String
     let timestamp: Date
 }
@@ -24,6 +25,11 @@ struct DeviceIdentityMessage: Codable {
 struct NameChangeMessage: Codable {
     let newName: String
     let deviceID: String
+    let timestamp: Date
+}
+
+struct ReadReceiptMessage: Codable {
+    let messageID: UUID
     let timestamp: Date
 }
 
@@ -91,6 +97,14 @@ class MultipeerConnection: ObservableObject {
         transceiver?.receive(NameChangeMessage.self) { [weak self] message, sender in
             Task { @MainActor in
                 await self?.handleNameChange(message, from: sender)
+            }
+        }
+
+        transceiver?.receive(ReadReceiptMessage.self) { [weak self] message, sender in
+            print("🔍 ReadReceiptMessage receiver called!")
+            print("🔍 Message ID: \(message.messageID), Sender: \(sender.name)")
+            Task { @MainActor in
+                await self?.handleReadReceipt(message, from: sender)
             }
         }
 
@@ -214,8 +228,22 @@ class MultipeerConnection: ObservableObject {
         print("📤 Sending message to: \(peer.name) (UniqueID: \(peer.id))")
         print("📊 Current peerIDMapping: \(peerIDMapping)")
         print("📊 Available peers: \(transceiver?.availablePeers.count ?? 0)")
-        
-        let chatMessage = ChatMessage(text: message, timestamp: Date())
+
+        // Create the message first to get its ID
+        let newMessage = Message(
+            text: message,
+            isFromCurrentUser: true,
+            peerID: peer.id,  // Use our unique ID
+            peerName: peer.name,
+            timestamp: Date()
+        )
+
+        modelContext?.insert(newMessage)
+        messages.append(newMessage)
+        print("✅ Message created with ID: \(newMessage.id)")
+
+        // Send the message with the messageID
+        let chatMessage = ChatMessage(messageID: newMessage.id, text: message, timestamp: Date())
 
         // Find the MultipeerKit.Peer corresponding to our unique ID
         var foundTarget = false
@@ -230,7 +258,7 @@ class MultipeerConnection: ObservableObject {
                 print("⚠️ MultipeerKit peer not found in availablePeers: \(multipeerID)")
             }
         }
-        
+
         if !foundTarget {
             print("⚠️ Target peer not found in peerIDMapping")
             print("⚠️ Trying direct lookup in availablePeers...")
@@ -241,16 +269,6 @@ class MultipeerConnection: ObservableObject {
             }
         }
 
-        let newMessage = Message(
-            text: message,
-            isFromCurrentUser: true,
-            peerID: peer.id,  // Use our unique ID
-            peerName: peer.name,
-            timestamp: Date()
-        )
-
-        modelContext?.insert(newMessage)
-        messages.append(newMessage)
         print("✅ Message saved to SwiftData with uniqueID: \(peer.id)")
     }
 
@@ -258,10 +276,10 @@ class MultipeerConnection: ObservableObject {
         print("📢 Broadcasting name change: \(message.newName)")
         print("📢 Device ID: \(message.deviceID)")
         print("📢 Connected peers: \(peers.filter({ $0.isConnected }).count)")
-        
+
         for peer in peers.filter({ $0.isConnected }) {
             print("📤 Trying to send to: \(peer.name) (ID: \(peer.id))")
-            
+
             // Find the MultipeerKit.Peer corresponding to our unique ID
             var foundTarget = false
             for (multipeerID, uniqueID) in peerIDMapping where uniqueID == peer.id {
@@ -272,30 +290,68 @@ class MultipeerConnection: ObservableObject {
                     break
                 }
             }
-            
+
             if !foundTarget {
                 print("⚠️ Failed to find MultipeerKit peer for: \(peer.name) (UniqueID: \(peer.id))")
             }
         }
     }
 
+    func sendReadReceipt(messageID: UUID, to peer: Peer) {
+        print("📤 sendReadReceipt called for message: \(messageID) to peer: \(peer.name) (UniqueID: \(peer.id))")
+        print("📤 Current peerIDMapping: \(peerIDMapping)")
+        print("📤 Available peers: \(transceiver?.availablePeers.count ?? 0)")
+
+        let receipt = ReadReceiptMessage(messageID: messageID, timestamp: Date())
+
+        // Test serialization
+        if let encoded = try? JSONEncoder().encode(receipt) {
+            print("📤 ReadReceiptMessage encoded successfully: \(encoded.count) bytes")
+        } else {
+            print("❌ Failed to encode ReadReceiptMessage")
+            return
+        }
+
+        // Find the MultipeerKit.Peer corresponding to our unique ID
+        var foundTarget = false
+        for (multipeerID, uniqueID) in peerIDMapping where uniqueID == peer.id {
+            print("🔍 Found mapping: \(multipeerID) -> \(uniqueID)")
+            if let targetPeer = transceiver?.availablePeers.first(where: { $0.id == multipeerID }) {
+                transceiver?.send(receipt, to: [targetPeer])
+                print("✅ Read receipt sent for message: \(messageID)")
+                foundTarget = true
+                break
+            } else {
+                print("⚠️ MultipeerKit peer not found in availablePeers: \(multipeerID)")
+            }
+        }
+
+        if !foundTarget {
+            print("⚠️ Failed to send read receipt - no target peer found")
+        }
+    }
+
     private func handleReceivedMessage(_ message: ChatMessage, from sender: MultipeerKit.Peer) async {
         print("📥 Received message from: \(sender.name) (MultipeerID: \(sender.id))")
-        
+
         // Use our unique ID if available, otherwise use sender.id
         let uniqueID = peerIDMapping[sender.id] ?? sender.id
-        
+
         let newMessage = Message(
             text: message.text,
             isFromCurrentUser: false,
             peerID: uniqueID,  // Use our unique ID
             peerName: sender.name,
-            timestamp: message.timestamp
+            timestamp: message.timestamp,
+            originalMessageID: message.messageID  // Save the sender's message ID
         )
+
+        // Mark as unread
+        newMessage.isRead = false
 
         modelContext?.insert(newMessage)
         messages.append(newMessage)
-        print("✅ Message saved to SwiftData with uniqueID: \(uniqueID)")
+        print("✅ Message saved to SwiftData with uniqueID: \(uniqueID), originalMessageID: \(message.messageID)")
     }
 
     private func handlePeerAdded(_ peer: MultipeerKit.Peer) async {
@@ -483,6 +539,43 @@ class MultipeerConnection: ObservableObject {
                 }
             } catch {
                 print("❌ Error updating peer name in SwiftData: \(error)")
+            }
+        }
+    }
+
+    private func handleReadReceipt(_ message: ReadReceiptMessage, from sender: MultipeerKit.Peer) async {
+        print("📱 Received read receipt for message: \(message.messageID) from sender: \(sender.name) (MultipeerID: \(sender.id))")
+        print("📱 Current peerIDMapping: \(peerIDMapping)")
+
+        let senderUniqueID = peerIDMapping[sender.id] ?? sender.id
+        print("📱 Sender UniqueID: \(senderUniqueID)")
+
+        // Find and update the message
+        if let context = modelContext {
+            do {
+                let descriptor = FetchDescriptor<Message>()
+                let allMessages = try context.fetch(descriptor)
+                print("📱 Total messages in database: \(allMessages.count)")
+
+                // Find the message using the message ID (this is the ID of the message I sent)
+                if let msg = allMessages.first(where: { $0.id == message.messageID && $0.isFromCurrentUser && $0.peerID == senderUniqueID }) {
+                    msg.readReceipt = true
+                    print("✅ Message readReceipt updated: \(message.messageID)")
+                    try? context.save()
+                    objectWillChange.send()
+                } else {
+                    print("⚠️ Message not found")
+                    print("⚠️ Looking for messageID: \(message.messageID), isFromCurrentUser: true, peerID: \(senderUniqueID)")
+
+                    // Debug: print all sent messages
+                    let sentMessages = allMessages.filter { $0.isFromCurrentUser && $0.peerID == senderUniqueID }
+                    print("📱 Sent messages to this peer: \(sentMessages.count)")
+                    for msg in sentMessages {
+                        print("  - messageID: \(msg.id), peerID: \(msg.peerID), readReceipt: \(msg.readReceipt)")
+                    }
+                }
+            } catch {
+                print("❌ Error handling read receipt: \(error)")
             }
         }
     }

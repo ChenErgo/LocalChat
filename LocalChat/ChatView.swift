@@ -30,6 +30,13 @@ struct ChatView: View {
         .navigationTitle(peer.name)
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemGroupedBackground))
+        .onAppear {
+            sendReadReceipts()
+        }
+        .onChange(of: messages.count) { _, _ in
+            // When new messages arrive while viewing the chat, mark them as read immediately
+            markNewMessagesAsRead()
+        }
     }
 
     private var messageList: some View {
@@ -39,6 +46,9 @@ struct ChatView: View {
                     ForEach(messages) { message in
                         MessagesBubble(message: message)
                             .id(message.id)
+                            .onTapGesture {
+                                markAsRead(message)
+                            }
                     }
                 }
                 .padding()
@@ -55,35 +65,71 @@ struct ChatView: View {
             }
         }
     }
+    
+    private func markAsRead(_ message: Message) {
+        if !message.isRead && !message.isFromCurrentUser {
+            message.isRead = true
+            try? modelContext.save()
+        }
+    }
 
-    private var messageInputView: some View {
-        HStack(spacing: 12) {
-            TextField("", text: $messageText, prompt: Text("iMessage"))
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 20)
-                        .fill(Color(.systemGray6))
-                )
-                .focused($isInputFocused)
+    private func sendReadReceipts() {
+        print("📖 sendReadReceipts called for peer: \(peer.name)")
+
+        // Send read receipt for all unread messages from this peer
+        var markedAsRead = 0
+        var receiptsSent = 0
+        for message in messages where !message.isFromCurrentUser && !message.isRead {
+            message.isRead = true
+            try? modelContext.save()
+            markedAsRead += 1
+
+            // Send read receipt to the sender
+            if let originalMessageID = message.originalMessageID {
+                print("📖 Sending read receipt for originalMessageID: \(originalMessageID)")
+                multipeerConnection.sendReadReceipt(messageID: originalMessageID, to: peer)
+                receiptsSent += 1
+            }
+        }
+        print("📖 Marked \(markedAsRead) messages as read")
+        print("📖 Sent \(receiptsSent) read receipts")
+    }
+
+    private func markNewMessagesAsRead() {
+        print("📖 New message arrived, marking as read")
+        sendReadReceipts()
+    }
+
+private var messageInputView: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            ZStack(alignment: .topLeading) {
+                if messageText.isEmpty {
+                    Text("输入消息...")
+                        .foregroundColor(.gray)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                TextEditor(text: $messageText)
+                    .frame(minHeight: 40, maxHeight: 120)
+                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 8)
+                    .focused($isInputFocused)
+            }
+            .background(Color(.systemGray6))
+            .cornerRadius(20)
 
             Button(action: sendMessage) {
                 Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 30))
-                    .foregroundColor(messageText.isEmpty ? .gray : .blue)
+                    .font(.system(size: 32))
+                    .foregroundColor(.blue)
             }
-            .disabled(messageText.isEmpty)
+            .disabled(messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding()
         .background(Color(.systemBackground))
-        .overlay(
-            Rectangle()
-                .fill(Color(.separator))
-                .frame(height: 0.5),
-            alignment: .top
-        )
     }
 
     private func sendMessage() {
@@ -111,22 +157,52 @@ struct MessagesBubble: View {
         .padding(.horizontal, 4)
     }
 
-    private var bubbleView: some View {
+private var bubbleView: some View {
         VStack(alignment: message.isFromCurrentUser ? .trailing : .leading, spacing: 4) {
-            Text(message.text)
-                .font(.body)
-                .foregroundColor(message.isFromCurrentUser ? .white : .primary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 18)
-                        .fill(message.isFromCurrentUser ? Color.blue : Color(.systemGray5))
-                )
+            HStack(spacing: 4) {
+                Text(message.text)
+                    .font(.body)
+                    .foregroundColor(message.isFromCurrentUser ? .white : .primary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18)
+                            .fill(message.isFromCurrentUser ? Color.blue : Color(.systemGray5))
+                    )
 
-            Text(formatTime(message.timestamp))
-                .font(.caption2)
-                .foregroundColor(.secondary)
-                .padding(.horizontal, 4)
+                // 显示未读标识（仅对方发来的未读消息）
+                if !message.isFromCurrentUser && !message.isRead {
+                    Circle()
+                        .fill(Color.red)
+                        .frame(width: 8, height: 8)
+                }
+            }
+
+            HStack(spacing: 4) {
+                Text(formatTime(message.timestamp))
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+
+                // 对方发来的未读消息
+                if !message.isFromCurrentUser && !message.isRead {
+                    Text("未读")
+                        .font(.caption2)
+                        .foregroundColor(.red)
+                }
+
+                // 我发送的消息的已读状态
+                if message.isFromCurrentUser {
+                    if message.readReceipt {
+                        Text("已读")
+                            .font(.caption2)
+                            .foregroundColor(.blue)
+                    } else {
+                        Text("未读")
+                            .font(.caption2)
+                            .foregroundColor(.gray)
+                    }
+                }
+            }
         }
     }
 
