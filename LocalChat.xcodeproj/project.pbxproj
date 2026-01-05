@@ -12,6 +12,14 @@
 		F33153692F0B612100D67825 /* Item.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33153682F0B612100D67825 /* Item.swift */; };
 		F331536B2F0B612300D67825 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F331536A2F0B612300D67825 /* Assets.xcassets */; };
 		F331536E2F0B612300D67825 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F331536D2F0B612300D67825 /* Preview Assets.xcassets */; };
+		F33153762F0B614F00D67825 /* MultipeerKit in Frameworks */ = {isa = PBXBuildFile; productRef = F33153752F0B614F00D67825 /* MultipeerKit */; };
+		F331537C2F0B620000D67825 /* Message.swift in Sources */ = {isa = PBXBuildFile; fileRef = F331537D2F0B620000D67825 /* Message.swift */; };
+		F331537E2F0B620100D67825 /* Peer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F331537F2F0B620100D67825 /* Peer.swift */; };
+		F33153802F0B620200D67825 /* MultipeerConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33153812F0B620200D67825 /* MultipeerConnection.swift */; };
+		F33153822F0B620300D67825 /* PeersListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33153832F0B620300D67825 /* PeersListView.swift */; };
+		F33153842F0B620400D67825 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33153852F0B620400D67825 /* ChatView.swift */; };
+		F33153862F0B620500D67825 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33153872F0B620500D67825 /* SettingsView.swift */; };
+		F33153882F0B620600D67825 /* DebugView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33153892F0B620600D67825 /* DebugView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,6 +29,14 @@
 		F33153682F0B612100D67825 /* Item.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Item.swift; sourceTree = "<group>"; };
 		F331536A2F0B612300D67825 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F331536D2F0B612300D67825 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
+		F331537D2F0B620000D67825 /* Message.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Message.swift; sourceTree = "<group>"; };
+		F331537F2F0B620100D67825 /* Peer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Peer.swift; sourceTree = "<group>"; };
+		F33153812F0B620200D67825 /* MultipeerConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultipeerConnection.swift; sourceTree = "<group>"; };
+		F33153832F0B620300D67825 /* PeersListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeersListView.swift; sourceTree = "<group>"; };
+		F33153852F0B620400D67825 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		F33153872F0B620500D67825 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		F33153892F0B620600D67825 /* DebugView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugView.swift; sourceTree = "<group>"; };
+		F3E8AD742F0B7AD000F180E7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -28,6 +44,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F33153762F0B614F00D67825 /* MultipeerKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -53,9 +70,17 @@
 		F33153632F0B612100D67825 /* LocalChat */ = {
 			isa = PBXGroup;
 			children = (
+				F3E8AD742F0B7AD000F180E7 /* Info.plist */,
 				F33153642F0B612100D67825 /* LocalChatApp.swift */,
 				F33153662F0B612100D67825 /* ContentView.swift */,
 				F33153682F0B612100D67825 /* Item.swift */,
+				F331537D2F0B620000D67825 /* Message.swift */,
+				F331537F2F0B620100D67825 /* Peer.swift */,
+				F33153812F0B620200D67825 /* MultipeerConnection.swift */,
+				F33153832F0B620300D67825 /* PeersListView.swift */,
+				F33153852F0B620400D67825 /* ChatView.swift */,
+				F33153872F0B620500D67825 /* SettingsView.swift */,
+				F33153892F0B620600D67825 /* DebugView.swift */,
 				F331536A2F0B612300D67825 /* Assets.xcassets */,
 				F331536C2F0B612300D67825 /* Preview Content */,
 			);
@@ -86,6 +111,9 @@
 			dependencies = (
 			);
 			name = LocalChat;
+			packageProductDependencies = (
+				F33153752F0B614F00D67825 /* MultipeerKit */,
+			);
 			productName = LocalChat;
 			productReference = F33153612F0B612100D67825 /* LocalChat.app */;
 			productType = "com.apple.product-type.application";
@@ -114,6 +142,9 @@
 				Base,
 			);
 			mainGroup = F33153582F0B612100D67825;
+			packageReferences = (
+				F33153742F0B614F00D67825 /* XCRemoteSwiftPackageReference "MultipeerKit" */,
+			);
 			productRefGroup = F33153622F0B612100D67825 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -143,6 +174,13 @@
 				F33153672F0B612100D67825 /* ContentView.swift in Sources */,
 				F33153692F0B612100D67825 /* Item.swift in Sources */,
 				F33153652F0B612100D67825 /* LocalChatApp.swift in Sources */,
+				F331537C2F0B620000D67825 /* Message.swift in Sources */,
+				F331537E2F0B620100D67825 /* Peer.swift in Sources */,
+				F33153802F0B620200D67825 /* MultipeerConnection.swift in Sources */,
+				F33153822F0B620300D67825 /* PeersListView.swift in Sources */,
+				F33153842F0B620400D67825 /* ChatView.swift in Sources */,
+				F33153862F0B620500D67825 /* SettingsView.swift in Sources */,
+				F33153882F0B620600D67825 /* DebugView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -201,7 +239,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -258,7 +296,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -279,6 +317,9 @@
 				DEVELOPMENT_TEAM = H7K4X32VB7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LocalChat/Info.plist;
+				INFOPLIST_KEY_NSBonjourServices = _localchat._tcp;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "需要访问本地网络以发现附近的设备并进行聊天";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -308,6 +349,9 @@
 				DEVELOPMENT_TEAM = H7K4X32VB7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LocalChat/Info.plist;
+				INFOPLIST_KEY_NSBonjourServices = _localchat._tcp;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "需要访问本地网络以发现附近的设备并进行聊天";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -348,6 +392,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F33153742F0B614F00D67825 /* XCRemoteSwiftPackageReference "MultipeerKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/insidegui/MultipeerKit.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.4.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F33153752F0B614F00D67825 /* MultipeerKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F33153742F0B614F00D67825 /* XCRemoteSwiftPackageReference "MultipeerKit" */;
+			productName = MultipeerKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = F33153592F0B612100D67825 /* Project object */;
 }

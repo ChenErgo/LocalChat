@@ -13,6 +13,8 @@ struct LocalChatApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             Item.self,
+            Message.self,
+            Peer.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
@@ -25,7 +27,7 @@ struct LocalChatApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            PeersListView()
         }
         .modelContainer(sharedModelContainer)
     }
