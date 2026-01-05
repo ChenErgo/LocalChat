@@ -7,6 +7,7 @@
 
 import SwiftUI
 import SwiftData
+import UIKit
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
@@ -14,6 +15,7 @@ struct SettingsView: View {
     @StateObject private var multipeerConnection = MultipeerConnection.shared
     @State private var showingDebug = false
     @State private var showingNameEditor = false
+    @State private var showingAvatarEditor = false
     @State private var customName: String = ""
     @State private var refreshID = UUID()
 
@@ -21,16 +23,52 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    HStack {
-                        Text("设备名称")
-                        Spacer()
-                        Text(currentProfile.displayName)
-                            .foregroundColor(.secondary)
+                    HStack(spacing: 16) {
+                        // Avatar
+                        Button(action: { showingAvatarEditor = true }) {
+                            ZStack {
+                                if let avatarImage = currentProfile.avatarImage {
+                                    Image(uiImage: avatarImage)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fill)
+                                        .frame(width: 60, height: 60)
+                                        .clipShape(Circle())
+                                } else {
+                                    Circle()
+                                        .fill(Color(.systemGray5))
+                                        .frame(width: 60, height: 60)
+                                        .overlay(
+                                            Image(systemName: "person.crop.circle")
+                                                .font(.system(size: 30))
+                                                .foregroundColor(.gray)
+                                        )
+                                }
+
+                                Image(systemName: "camera.circle.fill")
+                                    .font(.system(size: 24))
+                                    .foregroundColor(.blue)
+                                    .offset(x: 20, y: 20)
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(currentProfile.displayName)
+                                .font(.headline)
+
+                            Text(currentProfile.deviceName)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
                     }
-                    
-                    Button(action: { 
+                    .padding(.vertical, 8)
+                } header: {
+                    Text("个人资料")
+                }
+
+                Section {
+                    Button(action: {
                         customName = currentProfile.customName ?? ""
-                        showingNameEditor = true 
+                        showingNameEditor = true
                     }) {
                         HStack {
                             Text("自定义名称")
@@ -72,6 +110,11 @@ struct SettingsView: View {
                         saveCustomName(newName)
                     }
                 )
+            }
+            .sheet(isPresented: $showingAvatarEditor) {
+                AvatarEditorSheet {
+                    refreshID = UUID()
+                }
             }
             .onAppear {
                 ensureProfileExists()

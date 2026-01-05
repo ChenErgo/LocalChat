@@ -108,7 +108,7 @@ struct PeersListView: View {
 struct MessagesStyleRow: View {
     let peer: Peer
     @Environment(\.modelContext) private var modelContext
-    
+
     private var initials: String {
         String(peer.name.prefix(1)).uppercased()
     }
@@ -125,20 +125,32 @@ struct MessagesStyleRow: View {
     var body: some View {
         HStack(spacing: 16) {
             ZStack(alignment: .topTrailing) {
-                Circle()
-                    .fill(avatarColor)
-                    .frame(width: 56, height: 56)
-                    .overlay(
-                        Text(initials)
-                            .font(.title2)
-                            .fontWeight(.semibold)
-                            .foregroundColor(.white)
-                    )
-                    .overlay(
-                        Circle()
-                            .stroke(Color(.systemBackground), lineWidth: 2)
-                    )
-                
+                if let avatarImage = peer.avatarImage {
+                    Image(uiImage: avatarImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 56, height: 56)
+                        .clipShape(Circle())
+                        .overlay(
+                            Circle()
+                                .stroke(Color(.systemBackground), lineWidth: 2)
+                        )
+                } else {
+                    Circle()
+                        .fill(avatarColor)
+                        .frame(width: 56, height: 56)
+                        .overlay(
+                            Text(initials)
+                                .font(.title2)
+                                .fontWeight(.semibold)
+                                .foregroundColor(.white)
+                        )
+                        .overlay(
+                            Circle()
+                                .stroke(Color(.systemBackground), lineWidth: 2)
+                        )
+                }
+
                 UnreadBadge(peerID: peer.id)
             }
 

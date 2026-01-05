@@ -33,6 +33,12 @@ struct ReadReceiptMessage: Codable {
     let timestamp: Date
 }
 
+struct AvatarChangeMessage: Codable {
+    let deviceID: String
+    let avatarData: String  // Base64 encoded image data
+    let timestamp: Date
+}
+
 @MainActor
 class MultipeerConnection: ObservableObject {
     static let shared = MultipeerConnection()
@@ -105,6 +111,13 @@ class MultipeerConnection: ObservableObject {
             print("🔍 Message ID: \(message.messageID), Sender: \(sender.name)")
             Task { @MainActor in
                 await self?.handleReadReceipt(message, from: sender)
+            }
+        }
+
+        transceiver?.receive(AvatarChangeMessage.self) { [weak self] message, sender in
+            print("🔍 AvatarChangeMessage receiver called!")
+            Task { @MainActor in
+                await self?.handleAvatarChange(message, from: sender)
             }
         }
 
@@ -293,6 +306,35 @@ class MultipeerConnection: ObservableObject {
 
             if !foundTarget {
                 print("⚠️ Failed to find MultipeerKit peer for: \(peer.name) (UniqueID: \(peer.id))")
+            }
+        }
+    }
+
+    func broadcastAvatarChange(avatarData: Data) {
+        print("📢 Broadcasting avatar change")
+
+        let base64Data = avatarData.base64EncodedString()
+        let message = AvatarChangeMessage(
+            deviceID: myUniqueID,
+            avatarData: base64Data,
+            timestamp: Date()
+        )
+
+        for peer in peers.filter({ $0.isConnected }) {
+            print("📤 Sending avatar change to: \(peer.name)")
+
+            var foundTarget = false
+            for (multipeerID, uniqueID) in peerIDMapping where uniqueID == peer.id {
+                if let targetPeer = transceiver?.availablePeers.first(where: { $0.id == multipeerID }) {
+                    transceiver?.send(message, to: [targetPeer])
+                    print("✅ Avatar change sent to: \(peer.name)")
+                    foundTarget = true
+                    break
+                }
+            }
+
+            if !foundTarget {
+                print("⚠️ Failed to send avatar change to: \(peer.name)")
             }
         }
     }
@@ -582,6 +624,34 @@ class MultipeerConnection: ObservableObject {
 
     func getMessages(for peer: Peer) -> [Message] {
         return messages.filter { $0.peerID == peer.id }
+    }
+
+    private func handleAvatarChange(_ message: AvatarChangeMessage, from sender: MultipeerKit.Peer) async {
+        print("📱 Received avatar change from: \(sender.name)")
+
+        let senderUniqueID = peerIDMapping[sender.id] ?? sender.id
+
+        // Decode avatar data
+        guard let avatarData = Data(base64Encoded: message.avatarData) else {
+            print("❌ Failed to decode avatar data")
+            return
+        }
+
+        // Update peer's avatar in SwiftData
+        if let context = modelContext {
+            do {
+                let descriptor = FetchDescriptor<Peer>()
+                let allPeers = try context.fetch(descriptor)
+                if let peer = allPeers.first(where: { $0.id == senderUniqueID }) {
+                    peer.avatarData = avatarData
+                    print("✅ Avatar updated for peer: \(sender.name)")
+                    try? context.save()
+                    objectWillChange.send()
+                }
+            } catch {
+                print("❌ Error updating peer avatar: \(error)")
+            }
+        }
     }
     
     func debugPrintMessages() {
