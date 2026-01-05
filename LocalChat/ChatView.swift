@@ -7,6 +7,9 @@
 
 import SwiftUI
 import SwiftData
+import AVFoundation
+import AVKit
+import UIKit
 
 struct ChatView: View {
     let peer: Peer
@@ -169,13 +172,13 @@ struct ChatView: View {
 
             .sheet(isPresented: $showingImagePicker) {
 
-                ImagePickerSheet { images in
+                            MediaPickerSheet { images, videos in
 
-                    sendImages(images)
+                                sendMedia(images: images, videos: videos)
 
-                }
+                            }
 
-            }
+                        }
 
     
 
@@ -193,6 +196,14 @@ struct ChatView: View {
         guard !images.isEmpty else { return }
 
         multipeerConnection.sendImages(images, to: peer) { progress in
+            print("📤 Sending progress: \(progress * 100)%")
+        }
+    }
+
+    private func sendMedia(images: [UIImage], videos: [URL]) {
+        guard !images.isEmpty || !videos.isEmpty else { return }
+
+        multipeerConnection.sendMedia(images: images, videos: videos, to: peer) { progress in
             print("📤 Sending progress: \(progress * 100)%")
         }
     }
@@ -247,7 +258,7 @@ struct MessagesBubble: View {
         }
         .padding(.horizontal, 4)
         .sheet(item: Binding(
-            get: { selectedImageIndex.map { ImagePreviewItem(imageData: message.imageData ?? [], index: $0) } },
+            get: { selectedImageIndex.map { ImagePreviewItem(imageData: message.imageData ?? [], videoData: message.videoData, index: $0) } },
             set: { _ in selectedImageIndex = nil }
         )) { item in
             ImagePreviewView(item: item)
@@ -256,26 +267,19 @@ struct MessagesBubble: View {
 
     private var bubbleView: some View {
         VStack(alignment: message.isFromCurrentUser ? .trailing : .leading, spacing: 2) {
-            // Display images if available - use carousel style
+            // Display media (images and videos) if available - use carousel style
             if let imageData = message.imageData, !imageData.isEmpty {
+                let imageCount = imageData.count
+
                 ZStack(alignment: message.isFromCurrentUser ? .topTrailing : .topLeading) {
                     // Carousel view for images
-                    TabView(selection: Binding(
-                        get: { carouselIndex },
-                        set: { carouselIndex = $0 }
-                    )) {
+                    TabView(selection: $carouselIndex) {
                         ForEach(Array(imageData.enumerated()), id: \.offset) { index, data in
-                            if let image = UIImage(data: data) {
-                                Image(uiImage: image)
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fit)
-                                    .frame(maxWidth: 250, maxHeight: 250)
-                                    .cornerRadius(12)
-                                    .tag(index)
-                            }
+                            MessageImageView(data: data)
+                                .tag(index)
                         }
                     }
-                    .tabViewStyle(.page(indexDisplayMode: imageData.count > 1 ? .automatic : .never))
+                    .tabViewStyle(.page(indexDisplayMode: imageCount > 1 ? .automatic : .never))
                     .frame(height: 250)
                     .background(
                         RoundedRectangle(cornerRadius: 16)
@@ -347,11 +351,56 @@ struct MessagesBubble: View {
         formatter.timeStyle = .short
         return formatter.string(from: date)
     }
+
+    private var totalMediaCount: Int {
+        let imageCount = message.imageData?.count ?? 0
+        let videoCount = message.videoData?.count ?? 0
+        return imageCount + videoCount
+    }
+
+    private func saveVideoToTempFile(data: Data) -> URL? {
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileName = UUID().uuidString + ".mp4"
+        let fileURL = tempDir.appendingPathComponent(fileName)
+        
+        do {
+            try data.write(to: fileURL)
+            return fileURL
+        } catch {
+            print("❌ Failed to save video to temp file: \(error)")
+            return nil
+        }
+    }
+}
+
+struct VideoPlayerView: View {
+    let url: URL
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        VStack {
+            if let player = player {
+                VideoPlayer(player: player)
+                    .onAppear {
+                        player.play()
+                    }
+                    .onDisappear {
+                        player.pause()
+                    }
+            } else {
+                ProgressView()
+                    .onAppear {
+                        player = AVPlayer(url: url)
+                    }
+            }
+        }
+    }
 }
 
 struct ImagePreviewItem: Identifiable {
     let id = UUID()
     let imageData: [Data]
+    let videoData: [Data]?
     let index: Int
 }
 
@@ -373,6 +422,7 @@ struct ImagePreviewView: View {
     var body: some View {
         NavigationView {
             TabView(selection: $currentIndex) {
+                // Display images first
                 ForEach(Array(item.imageData.enumerated()), id: \.offset) { index, data in
                     if let image = UIImage(data: data) {
                         ZStack {
@@ -453,6 +503,21 @@ struct ImagePreviewView: View {
                         .tag(index)
                     }
                 }
+
+                // Display videos after images
+                if let videoData = item.videoData {
+                    ForEach(Array(videoData.enumerated()), id: \.offset) { index, data in
+                        if let url = saveVideoToTempFile(data: data) {
+                            ZStack {
+                                Color.black.ignoresSafeArea()
+
+                                VideoPlayer(player: AVPlayer(url: url))
+                                    .disabled(true)
+                            }
+                            .tag(item.imageData.count + index)
+                        }
+                    }
+                }
             }
             .tabViewStyle(.page(indexDisplayMode: .automatic))
             .indexViewStyle(.page(backgroundDisplayMode: .always))
@@ -464,6 +529,38 @@ struct ImagePreviewView: View {
                     }
                 }
             }
+        }
+    }
+    
+    private func saveVideoToTempFile(data: Data) -> URL? {
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileName = UUID().uuidString + ".mp4"
+        let fileURL = tempDir.appendingPathComponent(fileName)
+        
+        do {
+            try data.write(to: fileURL)
+            return fileURL
+        } catch {
+            print("❌ Failed to save video to temp file: \(error)")
+            return nil
+        }
+    }
+}
+
+// Component for displaying a single image in a message
+struct MessageImageView: View {
+    let data: Data
+
+    var body: some View {
+        if let image = UIImage(data: data) {
+            Image(uiImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(maxWidth: 250, maxHeight: 250)
+                .cornerRadius(12)
+        } else {
+            ProgressView()
+                .frame(maxWidth: 250, maxHeight: 250)
         }
     }
 }

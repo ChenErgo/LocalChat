@@ -9,10 +9,13 @@ import Foundation
 import MultipeerKit
 import SwiftData
 import MultipeerConnectivity
+import AVFoundation
 
 struct ChatMessage: Codable {
     let messageID: UUID
     let text: String
+    let imageData: [String]?  // Base64 encoded images
+    let videoData: [String]?  // Base64 encoded videos
     let timestamp: Date
 }
 
@@ -269,7 +272,13 @@ class MultipeerConnection: ObservableObject {
         print("✅ Message created with ID: \(newMessage.id)")
 
         // Send the message with the messageID
-        let chatMessage = ChatMessage(messageID: newMessage.id, text: message, timestamp: Date())
+        let chatMessage = ChatMessage(
+            messageID: newMessage.id,
+            text: message,
+            imageData: nil,
+            videoData: nil,
+            timestamp: Date()
+        )
 
         // Find the MultipeerKit.Peer corresponding to our unique ID
         var foundTarget = false
@@ -299,10 +308,18 @@ class MultipeerConnection: ObservableObject {
     }
 
     func sendImages(_ images: [UIImage], to peer: Peer, progressHandler: @escaping (Double) -> Void) {
-        print("📤 Sending \(images.count) images to: \(peer.name)")
+        sendMedia(images: images, videos: [], to: peer, progressHandler: progressHandler)
+    }
+
+    func sendMedia(images: [UIImage], videos: [URL], to peer: Peer, progressHandler: @escaping (Double) -> Void) {
+        print("📤 Sending \(images.count) images and \(videos.count) videos to: \(peer.name)")
 
         // Resize images to reduce size
         let resizedImages = images.map { resizeImageForSending($0) }
+
+        // Load and compress videos
+        let videoData = videos.compactMap { loadVideoData(from: $0) }
+        print("📹 Loaded \(videoData.count) videos")
 
         // Create message
         let newMessage = Message(
@@ -311,27 +328,38 @@ class MultipeerConnection: ObservableObject {
             peerID: peer.id,
             peerName: peer.name,
             timestamp: Date(),
-            imageData: resizedImages.compactMap { $0.jpegData(compressionQuality: 0.7) }
+            imageData: resizedImages.compactMap { $0.jpegData(compressionQuality: 0.7) },
+            videoData: videoData
         )
+
+        print("📊 Message type: \(newMessage.messageType)")
+        print("📊 Image data count: \(newMessage.imageData?.count ?? 0)")
+        print("📊 Video data count: \(newMessage.videoData?.count ?? 0)")
 
         modelContext?.insert(newMessage)
         messages.append(newMessage)
-        print("✅ Image message created with ID: \(newMessage.id)")
+        print("✅ Media message created with ID: \(newMessage.id)")
 
-        // Send images
+        // Send media
         let base64Images = resizedImages.compactMap { $0.jpegData(compressionQuality: 0.7)?.base64EncodedString() }
+        let base64Videos = videoData.compactMap { $0.base64EncodedString() }
 
-        let imageMessage = ImageMessage(
+        print("📤 Base64 images count: \(base64Images.count)")
+        print("📤 Base64 videos count: \(base64Videos.count)")
+
+        let chatMessage = ChatMessage(
             messageID: newMessage.id,
-            imageData: base64Images,
+            text: "",
+            imageData: base64Images.isEmpty ? nil : base64Images,
+            videoData: base64Videos.isEmpty ? nil : base64Videos,
             timestamp: Date()
         )
 
         var foundTarget = false
         for (multipeerID, uniqueID) in peerIDMapping where uniqueID == peer.id {
             if let targetPeer = transceiver?.availablePeers.first(where: { $0.id == multipeerID }) {
-                transceiver?.send(imageMessage, to: [targetPeer])
-                print("✅ Images sent via transceiver")
+                transceiver?.send(chatMessage, to: [targetPeer])
+                print("✅ Media sent via transceiver")
                 foundTarget = true
                 progressHandler(1.0)
                 break
@@ -339,9 +367,77 @@ class MultipeerConnection: ObservableObject {
         }
 
         if !foundTarget {
-            print("⚠️ Failed to send images - target not found")
+            print("⚠️ Failed to send media - target not found")
             progressHandler(0.0)
         }
+    }
+
+    private func loadVideoData(from url: URL) -> Data? {
+        do {
+            let data = try Data(contentsOf: url)
+            let sizeMB = Double(data.count) / 1024.0 / 1024.0
+            print("📹 Original video: \(data.count) bytes (\(String(format: "%.2f", sizeMB)) MB)")
+
+            // Compress video if it's too large (> 5MB)
+            if data.count > 5 * 1024 * 1024 {
+                print("📹 Video too large, attempting compression...")
+                if let compressedData = compressVideo(url: url) {
+                    let compressedSizeMB = Double(compressedData.count) / 1024.0 / 1024.0
+                    print("📹 Compressed video: \(compressedData.count) bytes (\(String(format: "%.2f", compressedSizeMB)) MB)")
+                    return compressedData
+                }
+            }
+
+            return data
+        } catch {
+            print("❌ Failed to load video: \(error)")
+            return nil
+        }
+    }
+
+    private func compressVideo(url: URL) -> Data? {
+        let asset = AVAsset(url: url)
+        guard let exportSession = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetMediumQuality) else {
+            print("❌ Failed to create export session")
+            return nil
+        }
+
+        let tempDir = FileManager.default.temporaryDirectory
+        let tempURL = tempDir.appendingPathComponent("compressed_\(UUID().uuidString).mp4")
+
+        exportSession.outputURL = tempURL
+        exportSession.outputFileType = .mp4
+        exportSession.shouldOptimizeForNetworkUse = true
+
+        let semaphore = DispatchSemaphore(value: 0)
+        var compressedData: Data?
+
+        exportSession.exportAsynchronously {
+            defer { semaphore.signal() }
+
+            switch exportSession.status {
+            case .completed:
+                if let data = try? Data(contentsOf: tempURL) {
+                    compressedData = data
+                    print("✅ Video compression completed")
+                } else {
+                    print("❌ Failed to read compressed video")
+                }
+            case .failed:
+                print("❌ Video compression failed: \(exportSession.error?.localizedDescription ?? "Unknown error")")
+            case .cancelled:
+                print("❌ Video compression cancelled")
+            default:
+                print("❌ Video compression status: \(exportSession.status.rawValue)")
+            }
+        }
+
+        semaphore.wait()
+
+        // Clean up temp file
+        try? FileManager.default.removeItem(at: tempURL)
+
+        return compressedData
     }
 
     private func resizeImageForSending(_ image: UIImage) -> UIImage {
@@ -457,14 +553,26 @@ class MultipeerConnection: ObservableObject {
         // Use our unique ID if available, otherwise use sender.id
         let uniqueID = peerIDMapping[sender.id] ?? sender.id
 
+        // Decode image data
+        let imageData = message.imageData?.compactMap { Data(base64Encoded: $0) }
+        // Decode video data
+        let videoData = message.videoData?.compactMap { Data(base64Encoded: $0) }
+
+        print("📊 Received image data count: \(imageData?.count ?? 0)")
+        print("📊 Received video data count: \(videoData?.count ?? 0)")
+
         let newMessage = Message(
             text: message.text,
             isFromCurrentUser: false,
             peerID: uniqueID,  // Use our unique ID
             peerName: sender.name,
             timestamp: message.timestamp,
-            originalMessageID: message.messageID  // Save the sender's message ID
+            originalMessageID: message.messageID,  // Save the sender's message ID
+            imageData: imageData,
+            videoData: videoData
         )
+
+        print("📊 Received message type: \(newMessage.messageType)")
 
         // Mark as unread
         newMessage.isRead = false

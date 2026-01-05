@@ -21,14 +21,17 @@ final class Message {
     var readReceipt: Bool
     var originalMessageID: UUID?
     var imageData: [Data]?  // Store multiple images
-    var messageType: MessageType  // Text or Image
+    var videoData: [Data]?  // Store multiple videos
+    var messageType: MessageType  // Text, Image, or Mixed
 
     enum MessageType: String, Codable {
         case text
         case image
+        case video
+        case mixed
     }
 
-    init(text: String, isFromCurrentUser: Bool, peerID: String, peerName: String, timestamp: Date = Date(), originalMessageID: UUID? = nil, imageData: [Data]? = nil) {
+    init(text: String, isFromCurrentUser: Bool, peerID: String, peerName: String, timestamp: Date = Date(), originalMessageID: UUID? = nil, imageData: [Data]? = nil, videoData: [Data]? = nil) {
         self.id = UUID()
         self.text = text
         self.isFromCurrentUser = isFromCurrentUser
@@ -39,7 +42,18 @@ final class Message {
         self.readReceipt = false
         self.originalMessageID = originalMessageID
         self.imageData = imageData
-        self.messageType = imageData != nil ? .image : .text
+        self.videoData = videoData
+        
+        // Determine message type
+        if let imageData = imageData, !imageData.isEmpty, let videoData = videoData, !videoData.isEmpty {
+            self.messageType = .mixed
+        } else if let videoData = videoData, !videoData.isEmpty {
+            self.messageType = .video
+        } else if let imageData = imageData, !imageData.isEmpty {
+            self.messageType = .image
+        } else {
+            self.messageType = .text
+        }
     }
 
     var images: [UIImage]? {
