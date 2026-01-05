@@ -99,6 +99,7 @@ struct PeersListView: View {
         // Monitor changes to peers array
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             print("📊 Current peers in list: \(multipeerConnection.peers.map { "\($0.name) (\($0.isConnected ? "online" : "offline"))" })")
+            multipeerConnection.debugPrintMessages()
         }
     }
 }

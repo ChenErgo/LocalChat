@@ -6,75 +6,127 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct SettingsView: View {
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @State private var username: String = UIDevice.current.name
+    @StateObject private var multipeerConnection = MultipeerConnection.shared
+    @State private var showingDebug = false
+    @State private var showingNameEditor = false
+    @State private var customName: String = ""
+    @State private var refreshID = UUID()
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 Section {
                     HStack {
                         Text("设备名称")
                         Spacer()
-                        TextField("输入名称", text: $username)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 150)
-                            .multilineTextAlignment(.trailing)
+                        Text(currentProfile.displayName)
+                            .foregroundColor(.secondary)
+                    }
+                    
+                    Button(action: { 
+                        customName = currentProfile.customName ?? ""
+                        showingNameEditor = true 
+                    }) {
+                        HStack {
+                            Text("自定义名称")
+                            Spacer()
+                            if let customName = currentProfile.customName {
+                                Text(customName)
+                                    .foregroundColor(.blue)
+                            } else {
+                                Text("未设置")
+                                    .foregroundColor(.secondary)
+                            }
+                        }
                     }
                 } header: {
-                    Text("个人信息")
-                } footer: {
-                    Text("其他设备将通过此名称识别您")
+                    Text("设备信息")
                 }
 
                 Section {
-                    HStack {
-                        Image(systemName: "antenna.radiowaves.left.and.right")
-                            .foregroundColor(.blue)
-                        Text("服务状态")
-                        Spacer()
-                        Text("运行中")
-                            .foregroundColor(.green)
-                            .font(.caption)
-                    }
-
-                    HStack {
-                        Image(systemName: "network")
-                            .foregroundColor(.blue)
-                        Text("服务类型")
-                        Spacer()
-                        Text("localchat")
-                            .foregroundColor(.secondary)
-                            .font(.caption)
-                    }
-
-                    NavigationLink(destination: DebugView()) {
+                    Button(action: { showingDebug = true }) {
                         HStack {
-                            Image(systemName: "ladybug")
-                                .foregroundColor(.blue)
                             Text("调试信息")
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .foregroundColor(.secondary)
-                                .font(.caption)
                         }
                     }
                 } header: {
-                    Text("连接信息")
+                    Text("开发")
                 }
             }
             .navigationTitle("设置")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("完成") {
-                        dismiss()
-                    }
-                }
+            .sheet(isPresented: $showingDebug) {
+                DebugView()
             }
+            .sheet(isPresented: $showingNameEditor) {
+                NameEditorSheet(
+                    currentName: currentProfile.customName,
+                    onSave: { newName in
+                        saveCustomName(newName)
+                    }
+                )
+            }
+            .onAppear {
+                ensureProfileExists()
+            }
+            .id(refreshID)
         }
+    }
+    
+    private var currentProfile: UserProfile {
+        // Always fetch from SwiftData to ensure we have the correct object
+        let descriptor = FetchDescriptor<UserProfile>()
+        if let profile = try? modelContext.fetch(descriptor).first {
+            return profile
+        }
+        
+        // Create new profile if none exists
+        let newProfile = UserProfile()
+        modelContext.insert(newProfile)
+        _ = try? modelContext.save()
+        return newProfile
+    }
+    
+    private func ensureProfileExists() {
+        let descriptor = FetchDescriptor<UserProfile>()
+        let profiles = try? modelContext.fetch(descriptor)
+        if profiles == nil || profiles!.isEmpty {
+            let newProfile = UserProfile()
+            modelContext.insert(newProfile)
+            _ = try? modelContext.save()
+        }
+    }
+    
+    private func saveCustomName(_ name: String) {
+        print("💾 Saving custom name: \(name)")
+        
+        currentProfile.customName = name.isEmpty ? nil : name
+        _ = try? modelContext.save()
+        
+        print("✅ Custom name saved: \(currentProfile.displayName)")
+        
+        // Force UI refresh
+        refreshID = UUID()
+        
+        // Broadcast name change to all connected peers
+        let message = NameChangeMessage(
+            newName: currentProfile.displayName,
+            deviceID: MultipeerConnection.shared.myUniqueID,
+            timestamp: Date()
+        )
+        
+        print("📢 Broadcasting name change: \(currentProfile.displayName)")
+        multipeerConnection.broadcastNameChange(message)
+        
+        // Restart connection with new name
+        multipeerConnection.restart()
     }
 }
 

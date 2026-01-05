@@ -15,6 +15,7 @@ struct LocalChatApp: App {
             Item.self,
             Message.self,
             Peer.self,
+            UserProfile.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

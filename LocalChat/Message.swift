@@ -17,11 +17,11 @@ final class Message {
     var peerID: String
     var peerName: String
 
-    init(text: String, isFromCurrentUser: Bool, peerID: String, peerName: String) {
+    init(text: String, isFromCurrentUser: Bool, peerID: String, peerName: String, timestamp: Date = Date()) {
         self.id = UUID()
         self.text = text
         self.isFromCurrentUser = isFromCurrentUser
-        self.timestamp = Date()
+        self.timestamp = timestamp
         self.peerID = peerID
         self.peerName = peerName
     }

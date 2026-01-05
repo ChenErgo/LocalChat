@@ -20,6 +20,8 @@
 		F33153842F0B620400D67825 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33153852F0B620400D67825 /* ChatView.swift */; };
 		F33153862F0B620500D67825 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33153872F0B620500D67825 /* SettingsView.swift */; };
 		F33153882F0B620600D67825 /* DebugView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33153892F0B620600D67825 /* DebugView.swift */; };
+		F331538A2F0B620700D67825 /* UserProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F331538B2F0B620700D67825 /* UserProfile.swift */; };
+		F331538C2F0B620800D67825 /* NameEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F331538D2F0B620800D67825 /* NameEditorSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,6 +38,8 @@
 		F33153852F0B620400D67825 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		F33153872F0B620500D67825 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		F33153892F0B620600D67825 /* DebugView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugView.swift; sourceTree = "<group>"; };
+		F331538B2F0B620700D67825 /* UserProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserProfile.swift; sourceTree = "<group>"; };
+		F331538D2F0B620800D67825 /* NameEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NameEditorSheet.swift; sourceTree = "<group>"; };
 		F3E8AD742F0B7AD000F180E7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -81,6 +85,8 @@
 				F33153852F0B620400D67825 /* ChatView.swift */,
 				F33153872F0B620500D67825 /* SettingsView.swift */,
 				F33153892F0B620600D67825 /* DebugView.swift */,
+				F331538B2F0B620700D67825 /* UserProfile.swift */,
+				F331538D2F0B620800D67825 /* NameEditorSheet.swift */,
 				F331536A2F0B612300D67825 /* Assets.xcassets */,
 				F331536C2F0B612300D67825 /* Preview Content */,
 			);
@@ -181,6 +187,8 @@
 				F33153842F0B620400D67825 /* ChatView.swift in Sources */,
 				F33153862F0B620500D67825 /* SettingsView.swift in Sources */,
 				F33153882F0B620600D67825 /* DebugView.swift in Sources */,
+				F331538A2F0B620700D67825 /* UserProfile.swift in Sources */,
+				F331538C2F0B620800D67825 /* NameEditorSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
